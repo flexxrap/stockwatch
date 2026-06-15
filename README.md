@@ -51,6 +51,15 @@ item, order enough to bring stock back up to 2x its threshold
 (`generate_purchase_order`). Each check (low-stock items + generated order)
 is saved to PostgreSQL.
 
+## Running
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+The app is available at `http://localhost:8000`.
+
 ## Connecting a real Google Sheet
 
 1. In Google Cloud Console, create a project, enable the **Google Sheets
@@ -94,15 +103,6 @@ To connect a real Telegram bot:
 
 If these are not set, the report is printed to the app logs instead
 (`app/services/notifier.py: LogNotifier`).
-
-## Running
-
-```bash
-cp .env.example .env
-docker compose up --build
-```
-
-The app is available at `http://localhost:8000`.
 
 ## Endpoints
 
