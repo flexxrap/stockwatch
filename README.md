@@ -1,5 +1,6 @@
 # StockWatch
 
+[![CI](https://github.com/flexxrap/stockwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/flexxrap/stockwatch/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -11,7 +12,7 @@ Telegram по расписанию.
 
 - [x] Phase 1 - data source + threshold check
 - [x] Phase 2 - purchase order generation + check history
-- [ ] Phase 3 - scheduler + Telegram reports + CI/CD
+- [x] Phase 3 - scheduler + Telegram reports + CI/CD
 
 ## Stack
 
@@ -30,6 +31,8 @@ flowchart LR
     Client -->|"POST /stockwatch/check"| App
     Client -->|"GET /stockwatch/checks/{id}"| App
     App -->|fetch| DB
+    Scheduler[Daily cron] -->|run check + report| App
+    App -->|send report| TG[Telegram]
 ```
 
 A `DataSource` abstraction (`app/services/datasource.py`) provides a uniform
@@ -63,6 +66,34 @@ is saved to PostgreSQL.
 
 The sheet/CSV needs columns `sku`, `name`, `quantity`, `threshold` - see
 `data/stock.csv` for an example.
+
+## Daily Telegram report
+
+Every day at `REPORT_HOUR:REPORT_MINUTE` (default `09:00`, server time), the
+app runs the same check as `POST /stockwatch/check`, saves it, and sends a
+report:
+
+```
+⚠️ 2 item(s) low on stock:
+- Widget (A1): 5/10, order 15
+- Bolt (B1): 2/15, order 28
+```
+
+or, if everything is fine:
+
+```
+✅ All stock levels are OK.
+```
+
+To connect a real Telegram bot:
+
+1. Create a bot via [@BotFather](https://t.me/BotFather) and copy its token.
+2. Message the bot, then find your chat id (e.g. via
+   [@userinfobot](https://t.me/userinfobot) or the `getUpdates` API).
+3. Set `TELEGRAM_BOT_TOKEN=<token>` and `TELEGRAM_CHAT_ID=<chat id>` in `.env`.
+
+If these are not set, the report is printed to the app logs instead
+(`app/services/notifier.py: LogNotifier`).
 
 ## Running
 
@@ -110,4 +141,13 @@ docker compose exec app pytest
 ```
 
 API tests mock the data source (`unittest.mock`), so they don't need a real
-CSV file or Google Sheet.
+CSV file or Google Sheet. The notifier uses `LogNotifier` unless real
+Telegram credentials are configured, so no Telegram bot is needed either.
+
+## What I'd improve next
+
+- Track purchase orders through to "ordered" / "received" status instead of
+  just generating them.
+- Per-item suppliers and lead times, so order quantities account for how long
+  restocking actually takes.
+- Multiple Google Sheets / warehouses in one check.

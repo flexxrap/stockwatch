@@ -8,7 +8,7 @@ async def test_run_check_creates_purchase_order(client):
         {"sku": "A2", "name": "Gadget", "quantity": 20, "threshold": 10},
     ]
 
-    with patch("app.api.stockwatch.get_data_source", return_value=mock_source):
+    with patch("app.services.check.get_data_source", return_value=mock_source):
         resp = await client.post("/stockwatch/check")
 
     assert resp.status_code == 201
@@ -26,7 +26,7 @@ async def test_run_check_no_low_stock(client):
         {"sku": "A2", "name": "Gadget", "quantity": 20, "threshold": 10},
     ]
 
-    with patch("app.api.stockwatch.get_data_source", return_value=mock_source):
+    with patch("app.services.check.get_data_source", return_value=mock_source):
         resp = await client.post("/stockwatch/check")
 
     assert resp.status_code == 201
@@ -41,7 +41,7 @@ async def test_get_check(client):
         {"sku": "A1", "name": "Widget", "quantity": 5, "threshold": 10},
     ]
 
-    with patch("app.api.stockwatch.get_data_source", return_value=mock_source):
+    with patch("app.services.check.get_data_source", return_value=mock_source):
         create_resp = await client.post("/stockwatch/check")
     check_id = create_resp.json()["id"]
 
