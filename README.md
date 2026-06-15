@@ -10,7 +10,7 @@ Telegram по расписанию.
 ## Status
 
 - [x] Phase 1 - data source + threshold check
-- [ ] Phase 2 - purchase order generation + check history
+- [x] Phase 2 - purchase order generation + check history
 - [ ] Phase 3 - scheduler + Telegram reports + CI/CD
 
 ## Stack
@@ -25,6 +25,11 @@ flowchart LR
     CSV[(stock.csv)] -->|read items| App[StockWatch]
     Sheets[(Google Sheet)] -->|read items| App
     App -->|quantity <= threshold?| Low[Low-stock items]
+    Low -->|generate order| PO[Purchase order]
+    PO -->|save| DB[(PostgreSQL)]
+    Client -->|"POST /stockwatch/check"| App
+    Client -->|"GET /stockwatch/checks/{id}"| App
+    App -->|fetch| DB
 ```
 
 A `DataSource` abstraction (`app/services/datasource.py`) provides a uniform
@@ -36,8 +41,12 @@ implementations:
   `gspread`.
 
 Which one is used is controlled by `DATA_SOURCE` in `.env` (`csv` or
-`google_sheets`). `app/services/stock.py` then filters the items down to
-those at or below their threshold (`find_low_stock`).
+`google_sheets`). `app/services/stock.py` filters the items down to those at
+or below their threshold (`find_low_stock`), and
+`app/services/purchase_order.py` turns those into a purchase order - for each
+item, order enough to bring stock back up to 2x its threshold
+(`generate_purchase_order`). Each check (low-stock items + generated order)
+is saved to PostgreSQL.
 
 ## Connecting a real Google Sheet
 
@@ -64,8 +73,41 @@ docker compose up --build
 
 The app is available at `http://localhost:8000`.
 
+## Endpoints
+
+| Method | Path                          | Description                                              |
+| ------ | ----------------------------- | --------------------------------------------------------- |
+| POST   | `/stockwatch/check`           | Read the data source, find low-stock items, generate and save a purchase order |
+| GET    | `/stockwatch/checks/{id}`     | Get a previously saved check                             |
+| GET    | `/health`                     | Health check                                             |
+
+### Example
+
+```bash
+curl -X POST http://localhost:8000/stockwatch/check
+```
+
+```json
+{
+  "id": 1,
+  "low_stock_count": 2,
+  "purchase_order": [
+    {"sku": "A1", "name": "Widget", "quantity": 5, "threshold": 10, "order_quantity": 15},
+    {"sku": "B1", "name": "Bolt", "quantity": 2, "threshold": 15, "order_quantity": 28}
+  ],
+  "created_at": "2026-06-15T12:00:00Z"
+}
+```
+
+```bash
+curl http://localhost:8000/stockwatch/checks/1
+```
+
 ## Tests
 
 ```bash
 docker compose exec app pytest
 ```
+
+API tests mock the data source (`unittest.mock`), so they don't need a real
+CSV file or Google Sheet.

@@ -2,6 +2,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    database_url: str
+
     data_source: str = "csv"
     csv_path: str = "data/stock.csv"
 
